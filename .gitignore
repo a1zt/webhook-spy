@@ -1,0 +1,18 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+webhook-spy
+
+# Test binaries and coverage
+*.test
+*.out
+coverage.*
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

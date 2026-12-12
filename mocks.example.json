@@ -1,0 +1,31 @@
+[
+  {
+    "method": "POST",
+    "path": "/hooks/stripe",
+    "status": 202,
+    "headers": {
+      "X-Mock-Source": "webhook-spy"
+    },
+    "json": {
+      "received": true,
+      "provider": "stripe"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/*",
+    "status": 200,
+    "delay_ms": 120,
+    "json": {
+      "items": [
+        { "id": 1, "name": "sample" }
+      ]
+    }
+  },
+  {
+    "path": "/fail",
+    "status": 503,
+    "content_type": "text/plain; charset=utf-8",
+    "body": "service temporarily unavailable"
+  }
+]

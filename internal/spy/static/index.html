@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>webhook-spy</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --panel-hover: #1f2630;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+      --purple: #bc8cff;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--yellow);
+      display: inline-block;
+    }
+    .dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.err { background: var(--red); }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      max-width: 560px;
+      justify-content: flex-end;
+    }
+    input[type="search"] {
+      flex: 1;
+      max-width: 280px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="search"]:focus { border-color: var(--accent); }
+    button {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-hover);
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--muted); }
+    button.danger:hover { border-color: var(--red); color: var(--red); }
+    .meta-pill {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    main {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      flex: 1;
+      min-height: 0;
+    }
+    .list {
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      background: var(--bg);
+    }
+    .item {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .item:hover { background: var(--panel); }
+    .item.active {
+      background: var(--panel-hover);
+      border-left: 3px solid var(--accent);
+      padding-left: 11px;
+    }
+    .item-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .badge {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 11px;
+    }
+    .m-GET { background: rgba(88,166,255,0.18); color: var(--accent); }
+    .m-POST { background: rgba(63,185,80,0.18); color: var(--green); }
+    .m-PUT, .m-PATCH { background: rgba(210,153,34,0.18); color: var(--yellow); }
+    .m-DELETE { background: rgba(248,81,73,0.18); color: var(--red); }
+    .m-OTHER { background: rgba(188,140,255,0.18); color: var(--purple); }
+    .path {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text);
+    }
+    .item-sub {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    .detail {
+      overflow-y: auto;
+      padding: 18px 22px;
+      background: var(--bg);
+    }
+    .empty {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      text-align: center;
+      padding: 24px;
+      line-height: 1.6;
+    }
+    .detail-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .detail-title {
+      font-family: var(--mono);
+      font-size: 15px;
+      word-break: break-all;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    section { margin-bottom: 20px; }
+    h3 {
+      margin: 0 0 8px 0;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    td {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      word-break: break-word;
+    }
+    tr:last-child td { border-bottom: none; }
+    td.key { width: 220px; color: var(--accent); }
+    pre {
+      margin: 0;
+      padding: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    @media (max-width: 820px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 42% 58%; }
+      .list { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="statusDot" class="dot" title="Connecting"></span>
+      <span>webhook-spy</span>
+      <span id="counter" class="meta-pill">0 requests</span>
+    </div>
+    <div class="controls">
+      <input id="filter" type="search" placeholder="Filter method, path, body..." />
+      <button id="clearBtn" class="danger">Clear</button>
+    </div>
+  </header>
+  <main>
+    <div id="list" class="list"></div>
+    <div id="detail" class="detail">
+      <div class="empty">
+        Waiting for HTTP requests...<br />
+        Send any request to this server to inspect headers, query params, and payload in real time.
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const listEl = document.getElementById("list");
+    const detailEl = document.getElementById("detail");
+    const filterEl = document.getElementById("filter");
+    const counterEl = document.getElementById("counter");
+    const clearBtn = document.getElementById("clearBtn");
+    const statusDot = document.getElementById("statusDot");
+
+    let requests = [];
+    let selectedId = null;
+
+    function methodClass(m) {
+      if (["GET", "POST", "PUT", "PATCH", "DELETE"].includes(m)) return "m-" + m;
+      return "m-OTHER";
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatTime(iso) {
+      const d = new Date(iso);
+      return d.toLocaleTimeString([], { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0");
+    }
+
+    function filteredRequests() {
+      const q = filterEl.value.trim().toLowerCase();
+      if (!q) return requests;
+      return requests.filter(r =>
+        r.method.toLowerCase().includes(q) ||
+        r.path.toLowerCase().includes(q) ||
+        (r.query && r.query.toLowerCase().includes(q)) ||
+        (r.body && r.body.toLowerCase().includes(q))
+      );
+    }
+
+    function renderList() {
+      const items = filteredRequests();
+      counterEl.textContent = `${requests.length} request${requests.length === 1 ? "" : "s"}`;
+      if (items.length === 0) {
+        listEl.innerHTML = `<div class="empty">${requests.length ? "No matches for filter" : "No requests yet"}</div>`;
+        return;
+      }
+      listEl.innerHTML = items.map(r => {
+        const full = r.path + (r.query ? "?" + r.query : "");
+        const active = r.id === selectedId ? "active" : "";
+        return `
+          <div class="item ${active}" data-id="${r.id}">
+            <div class="item-top">
+              <span class="badge ${methodClass(r.method)}">${escapeHTML(r.method)}</span>
+              <span class="path" title="${escapeHTML(full)}">${escapeHTML(full)}</span>
+              <span>${r.response_status}</span>
+            </div>
+            <div class="item-sub">
+              <span>#${r.id} · ${formatTime(r.timestamp)}</span>
+              <span>${r.body_bytes} B · ${r.duration_ms.toFixed(2)}ms</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll(".item").forEach(el => {
+        el.addEventListener("click", () => {
+          selectedId = Number(el.dataset.id);
+          renderList();
+          renderDetail();
+        });
+      });
+    }
+
+    function buildCurl(req) {
+      const url = window.location.origin + req.path + (req.query ? "?" + req.query : "");
+      const parts = [`curl -X ${req.method} '${url.replace(/'/g, "'\\''")}'`];
+      const headers = req.headers || {};
+      for (const k of Object.keys(headers).sort()) {
+        if (k.toLowerCase() === "content-length" || k.toLowerCase() === "host") continue;
+        const val = headers[k].join(", ").replace(/'/g, "'\\''");
+        parts.push(`  -H '${k}: ${val}'`);
+      }
+      if (req.body) {
+        parts.push(`  --data-raw '${req.body.replace(/'/g, "'\\''")}'`);
+      }
+      return parts.join(" \\\n");
+    }
+
+    function renderDetail() {
+      const req = requests.find(r => r.id === selectedId);
+      if (!req) {
+        detailEl.innerHTML = `<div class="empty">Select a request on the left to inspect its details.</div>`;
+        return;
+      }
+
+      const full = req.path + (req.query ? "?" + req.query : "");
+      const headerKeys = Object.keys(req.headers || {}).sort();
+      const headersRows = headerKeys.map(k =>
+        `<tr><td class="key">${escapeHTML(k)}</td><td>${escapeHTML(req.headers[k].join(", "))}</td></tr>`
+      ).join("");
+
+      let queryRows = "";
+      if (req.query) {
+        const params = new URLSearchParams(req.query);
+        const rows = [];
+        for (const [k, v] of params.entries()) {
+          rows.push(`<tr><td class="key">${escapeHTML(k)}</td><td>${escapeHTML(v)}</td></tr>`);
+        }
+        queryRows = rows.join("");
+      }
+
+      let bodyDisplay = req.body || "";
+      if (req.is_json && bodyDisplay) {
+        try {
+          bodyDisplay = JSON.stringify(JSON.parse(bodyDisplay), null, 2);
+        } catch (_) {}
+      }
+
+      detailEl.innerHTML = `
+        <div class="detail-header">
+          <div class="detail-title">
+            <span class="badge ${methodClass(req.method)}">${escapeHTML(req.method)}</span>
+            <span>${escapeHTML(full)}</span>
+          </div>
+          <button id="copyCurlBtn">Copy cURL</button>
+        </div>
+
+        <section>
+          <h3>Summary</h3>
+          <table>
+            <tr><td class="key">Request ID</td><td>#${req.id}</td></tr>
+            <tr><td class="key">Timestamp</td><td>${escapeHTML(req.timestamp)}</td></tr>
+            <tr><td class="key">Remote Addr</td><td>${escapeHTML(req.remote_addr)}</td></tr>
+            <tr><td class="key">Response Status</td><td>${req.response_status} (${req.duration_ms.toFixed(2)} ms)</td></tr>
+            <tr><td class="key">Payload Size</td><td>${req.body_bytes} bytes${req.body_truncated ? " (truncated)" : ""}</td></tr>
+          </table>
+        </section>
+
+        ${queryRows ? `<section><h3>Query Parameters</h3><table>${queryRows}</table></section>` : ""}
+
+        <section>
+          <h3>Headers (${headerKeys.length})</h3>
+          ${headerKeys.length ? `<table>${headersRows}</table>` : `<pre>(none)</pre>`}
+        </section>
+
+        <section>
+          <h3>Body${req.is_json ? " (JSON)" : ""}</h3>
+          <pre>${bodyDisplay ? escapeHTML(bodyDisplay) : "(empty)"}</pre>
+        </section>
+      `;
+
+      document.getElementById("copyCurlBtn").addEventListener("click", async (e) => {
+        const btn = e.currentTarget;
+        try {
+          await navigator.clipboard.writeText(buildCurl(req));
+          btn.textContent = "Copied!";
+          setTimeout(() => (btn.textContent = "Copy cURL"), 1200);
+        } catch (_) {
+          btn.textContent = "Copy failed";
+        }
+      });
+    }
+
+    async function loadInitial() {
+      const res = await fetch("api/requests");
+      requests = await res.json();
+      if (requests.length > 0 && selectedId === null) {
+        selectedId = requests[0].id;
+      }
+      renderList();
+      renderDetail();
+    }
+
+    function connectSSE() {
+      const es = new EventSource("api/events");
+      es.onopen = () => {
+        statusDot.className = "dot live";
+        statusDot.title = "Live SSE connected";
+      };
+      es.onerror = () => {
+        statusDot.className = "dot err";
+        statusDot.title = "Disconnected, reconnecting...";
+      };
+      es.addEventListener("request", (e) => {
+        const ev = JSON.parse(e.data);
+        if (!ev.request) return;
+        requests.unshift(ev.request);
+        if (requests.length > 200) requests.pop();
+        if (selectedId === null) selectedId = ev.request.id;
+        renderList();
+        if (selectedId === ev.request.id) renderDetail();
+      });
+      es.addEventListener("clear", () => {
+        requests = [];
+        selectedId = null;
+        renderList();
+        renderDetail();
+      });
+    }
+
+    filterEl.addEventListener("input", renderList);
+    clearBtn.addEventListener("click", async () => {
+      await fetch("api/clear", { method: "POST" });
+    });
+
+    loadInitial().then(connectSSE);
+  </script>
+</body>
+</html>
